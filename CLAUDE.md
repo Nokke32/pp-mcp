@@ -9,7 +9,8 @@ mehreren Portfolio-Performance-`.portfolio`-Dateien gefiltert bereitstellt (für
 Ein einzelner Python-Prozess, nur MCP – **keine Web-UI, keine Datenbank, keine Auth**
 (außer optionalem Bearer-Token). Tool-Beschreibungen, Docstrings und Kommentare in
 `src/mcp_server.py` sind auf Englisch (öffentlicher MCP-Server, internationale Nutzer/
-LLMs). Diese CLAUDE.md und Commit-Messages bleiben auf Deutsch (Arbeitssprache des Maintainers).
+LLMs). Diese CLAUDE.md bleibt auf Deutsch (Arbeitssprache des Maintainers); Commit-Messages
+sind seit 2026-12-18 auf Englisch (öffentliches Repo auf GitHub).
 
 `pp-mcp` ist als **einzige Quelle der Wahrheit** für Portfolio-Performance-Daten
 gedacht: andere Anwendungen (z.B. DividendenTracker, ein künftiges Analyse-Dashboard)
