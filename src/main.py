@@ -24,6 +24,35 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+class _ClosedSseStreamFilter(logging.Filter):
+    """Demotes the SDK's "Error in standalone SSE writer" for closed streams.
+
+    The MCP SDK logs a full traceback (ERROR) whenever a client's standalone
+    GET/SSE stream is closed while the writer is still waiting for messages,
+    e.g. when a client disconnects or ends its session (DELETE). That is a
+    normal disconnect, not an error. Such records are logged at DEBUG instead.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.levelno >= logging.ERROR and record.exc_info:
+            exc = record.exc_info[1]
+            if type(exc).__name__ in ("ClosedResourceError", "BrokenResourceError") \
+                    and "standalone SSE" in record.getMessage():
+                if logger.isEnabledFor(logging.DEBUG):
+                    logger.debug(f"Client closed standalone SSE stream ({type(exc).__name__})")
+                return False
+        return True
+
+
+logging.getLogger("mcp.server.streamable_http").addFilter(_ClosedSseStreamFilter())
+
+
+def _source_desc() -> str:
+    if settings.PP_PORTFOLIOS_CONFIG:
+        return f"config {settings.PP_PORTFOLIOS_CONFIG}"
+    return settings.PP_FILE_PATH or "<not set>"
+
+
 def main() -> None:
     from src.mcp_server import app, build_mcp_asgi_app
 
@@ -35,8 +64,11 @@ def main() -> None:
         )
         transport = "streamable-http"
 
-    if not settings.PP_FILE_PATH:
-        logger.warning("PP_FILE_PATH is not set – tools will only return data once configured.")
+    if not settings.PP_FILE_PATH and not settings.PP_PORTFOLIOS_CONFIG:
+        logger.warning(
+            "Neither PP_PORTFOLIOS_CONFIG nor PP_FILE_PATH is set – "
+            "tools will only return data once configured."
+        )
 
     if (
         transport != "stdio"
@@ -52,14 +84,14 @@ def main() -> None:
     if transport == "stdio":
         logger.info(
             f"Starting MCP server (transport=stdio, "
-            f"file={settings.PP_FILE_PATH or '<not set>'})"
+            f"source={_source_desc()})"
         )
         app.run(transport="stdio")
         return
 
     logger.info(
         f"Starting MCP server on {settings.MCP_SERVER_HOST}:{settings.MCP_SERVER_PORT} "
-        f"(transport={transport}, file={settings.PP_FILE_PATH or '<not set>'})"
+        f"(transport={transport}, source={_source_desc()})"
     )
     uvicorn.run(
         build_mcp_asgi_app(transport),
